@@ -81,6 +81,14 @@ export function fmtUsd(n: number): string {
   return `$${n.toFixed(0)}`;
 }
 
+/** Color for an outcome label: Yes=green, No=red, other=purple */
+export function outcomeColor(outcome: string): { bg: string; fg: string } {
+  const o = (outcome || "").trim().toLowerCase();
+  if (o === "yes") return { bg: "#3fb95020", fg: "#3fb950" };
+  if (o === "no") return { bg: "#f8514920", fg: "#f85149" };
+  return { bg: "#bc8cff20", fg: "#bc8cff" };
+}
+
 export function fmtPct(n: number): string {
   return `${n >= 0 ? "+" : ""}${n.toFixed(1)}%`;
 }

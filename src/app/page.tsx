@@ -2,10 +2,12 @@
 import { useEffect, useState, useCallback, useMemo } from "react";
 import Link from "next/link";
 import { Trade, HotMarket, RawTrade } from "@/lib/types";
-import { parseTrade, buildHotMarkets, timeAgo, fmtUsd } from "@/lib/utils";
+import { parseTrade, buildHotMarkets, timeAgo, fmtUsd, outcomeColor } from "@/lib/utils";
 import Charts from "@/components/Charts";
 
 const THRESHOLDS = [10000, 25000, 50000, 100000];
+
+type SortKey = "time" | "usd" | "market" | "trader";
 
 export default function Dashboard() {
   const [trades, setTrades] = useState<Trade[]>([]);
@@ -15,6 +17,20 @@ export default function Dashboard() {
   const [error, setError] = useState<string | null>(null);
   const [lastUpdate, setLastUpdate] = useState<Date | null>(null);
   const [tab, setTab] = useState<"feed" | "hot" | "charts">("feed");
+  const [sortKey, setSortKey] = useState<SortKey>("time");
+  const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
+
+  const toggleSort = (key: SortKey) => {
+    if (sortKey === key) {
+      setSortDir(d => (d === "desc" ? "asc" : "desc"));
+    } else {
+      setSortKey(key);
+      setSortDir("desc");
+    }
+  };
+
+  const sortArrow = (key: SortKey) =>
+    sortKey === key ? (sortDir === "desc" ? " ↓" : " ↑") : "";
 
   const fetchData = useCallback(async () => {
     try {
@@ -41,10 +57,28 @@ export default function Dashboard() {
     return () => clearInterval(iv);
   }, [fetchData]);
 
-  const filtered = useMemo(
-    () => (sideFilter === "ALL" ? trades : trades.filter((t) => t.side === sideFilter)),
-    [trades, sideFilter]
-  );
+  const filtered = useMemo(() => {
+    const base = sideFilter === "ALL" ? trades : trades.filter((t) => t.side === sideFilter);
+    const sorted = [...base].sort((a, b) => {
+      let cmp = 0;
+      switch (sortKey) {
+        case "time":
+          cmp = new Date(a.matchTime).getTime() - new Date(b.matchTime).getTime();
+          break;
+        case "usd":
+          cmp = a.usd - b.usd;
+          break;
+        case "market":
+          cmp = a.marketTitle.localeCompare(b.marketTitle);
+          break;
+        case "trader":
+          cmp = a.traderName.localeCompare(b.traderName);
+          break;
+      }
+      return sortDir === "desc" ? -cmp : cmp;
+    });
+    return sorted;
+  }, [trades, sideFilter, sortKey, sortDir]);
 
   const hotMarkets = useMemo(() => buildHotMarkets(trades), [trades]);
 
@@ -146,12 +180,36 @@ export default function Dashboard() {
             <table className="w-full text-sm">
               <thead>
                 <tr style={{ background: "#21262d" }}>
-                  <th className="px-4 py-3 text-left font-medium" style={{ color: "#8b949e" }}>Time</th>
+                  <th
+                    className="px-4 py-3 text-left font-medium cursor-pointer select-none hover:opacity-80"
+                    style={{ color: sortKey === "time" ? "#58a6ff" : "#8b949e" }}
+                    onClick={() => toggleSort("time")}
+                  >
+                    Time{sortArrow("time")}
+                  </th>
                   <th className="px-4 py-3 text-left font-medium" style={{ color: "#8b949e" }}>Side</th>
-                  <th className="px-4 py-3 text-right font-medium" style={{ color: "#8b949e" }}>Amount</th>
+                  <th
+                    className="px-4 py-3 text-right font-medium cursor-pointer select-none hover:opacity-80"
+                    style={{ color: sortKey === "usd" ? "#58a6ff" : "#8b949e" }}
+                    onClick={() => toggleSort("usd")}
+                  >
+                    Amount{sortArrow("usd")}
+                  </th>
                   <th className="px-4 py-3 text-left font-medium" style={{ color: "#8b949e" }}>Outcome</th>
-                  <th className="px-4 py-3 text-left font-medium" style={{ color: "#8b949e" }}>Market</th>
-                  <th className="px-4 py-3 text-left font-medium" style={{ color: "#8b949e" }}>Trader</th>
+                  <th
+                    className="px-4 py-3 text-left font-medium cursor-pointer select-none hover:opacity-80"
+                    style={{ color: sortKey === "market" ? "#58a6ff" : "#8b949e" }}
+                    onClick={() => toggleSort("market")}
+                  >
+                    Market{sortArrow("market")}
+                  </th>
+                  <th
+                    className="px-4 py-3 text-left font-medium cursor-pointer select-none hover:opacity-80"
+                    style={{ color: sortKey === "trader" ? "#58a6ff" : "#8b949e" }}
+                    onClick={() => toggleSort("trader")}
+                  >
+                    Trader{sortArrow("trader")}
+                  </th>
                 </tr>
               </thead>
               <tbody>
@@ -184,9 +242,17 @@ export default function Dashboard() {
                       <td className="px-4 py-3 text-right font-mono font-bold">
                         {fmtUsd(t.usd)}
                       </td>
-                      <td className="px-4 py-3" style={{ color: "#bc8cff" }}>
-                        {t.outcome}
-                        <span className="ml-1 text-xs" style={{ color: "#8b949e" }}>
+                      <td className="px-4 py-3 whitespace-nowrap">
+                        <span
+                          className="px-2 py-0.5 rounded text-xs font-bold uppercase"
+                          style={{
+                            background: outcomeColor(t.outcome).bg,
+                            color: outcomeColor(t.outcome).fg,
+                          }}
+                        >
+                          {t.outcome}
+                        </span>
+                        <span className="ml-1.5 text-xs" style={{ color: "#8b949e" }}>
                           @{(t.price * 100).toFixed(0)}¢
                         </span>
                       </td>

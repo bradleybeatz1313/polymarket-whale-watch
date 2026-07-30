@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
-import { fmtUsd, fmtPct, parseTrade, timeAgo } from "@/lib/utils";
+import { fmtUsd, fmtPct, parseTrade, timeAgo, outcomeColor } from "@/lib/utils";
 import { Trade, RawTrade } from "@/lib/types";
 
 interface Pos {
@@ -147,7 +147,14 @@ export default function TraderPage() {
               {positions.map((p, i) => (
                 <tr key={i} className="border-t" style={{ borderColor: "#30363d" }}>
                   <td className="px-4 py-3 max-w-[250px] truncate">{p.title}</td>
-                  <td className="px-4 py-3" style={{ color: "#bc8cff" }}>{p.outcome}</td>
+                  <td className="px-4 py-3">
+                    <span
+                      className="px-2 py-0.5 rounded text-xs font-bold uppercase"
+                      style={{ background: outcomeColor(p.outcome).bg, color: outcomeColor(p.outcome).fg }}
+                    >
+                      {p.outcome}
+                    </span>
+                  </td>
                   <td className="px-4 py-3 text-right font-mono">{p.size.toFixed(0)}</td>
                   <td className="px-4 py-3 text-right font-mono">{(p.avgPrice * 100).toFixed(0)}¢</td>
                   <td className="px-4 py-3 text-right font-mono">{(p.curPrice * 100).toFixed(0)}¢</td>
@@ -194,7 +201,14 @@ export default function TraderPage() {
                     </span>
                   </td>
                   <td className="px-4 py-3 text-right font-mono font-bold">{fmtUsd(t.usd)}</td>
-                  <td className="px-4 py-3" style={{ color: "#bc8cff" }}>{t.outcome}</td>
+                  <td className="px-4 py-3">
+                    <span
+                      className="px-2 py-0.5 rounded text-xs font-bold uppercase"
+                      style={{ background: outcomeColor(t.outcome).bg, color: outcomeColor(t.outcome).fg }}
+                    >
+                      {t.outcome}
+                    </span>
+                  </td>
                   <td className="px-4 py-3 truncate max-w-[300px]">{t.marketTitle}</td>
                 </tr>
               ))}
