@@ -90,8 +90,12 @@ export default function Dashboard() {
   );
 
   // Event end dates — fetch for whatever's visible on the current tab
-  const feedSlugs = useMemo(() => filtered.slice(0, 50).map(t => t.eventSlug), [filtered]);
-  const hotSlugs = useMemo(() => hotMarkets.slice(0, 20).map(m => m.eventSlug), [hotMarkets]);
+  // NOTE: must key by marketSlug, not eventSlug — a single Polymarket
+  // "event" can bundle multiple markets with different resolution dates
+  // (e.g. "by July 31" vs "by Aug 31" variants), so eventSlug returns the
+  // wrong date for any market that isn't the event's primary one.
+  const feedSlugs = useMemo(() => filtered.slice(0, 50).map(t => t.marketSlug), [filtered]);
+  const hotSlugs = useMemo(() => hotMarkets.slice(0, 20).map(m => m.marketSlug), [hotMarkets]);
   const eventDates = useEventDates(tab === "hot" ? hotSlugs : feedSlugs);
 
   if (loading) {
@@ -276,7 +280,7 @@ export default function Dashboard() {
                         {t.marketTitle}
                       </td>
                       <td className="px-4 py-3 whitespace-nowrap text-xs" style={{ color: "#8b949e" }}>
-                        {fmtDate(eventDates[t.eventSlug])}
+                        {fmtDate(eventDates[t.marketSlug])}
                       </td>
                       <td className="px-4 py-3">
                         <Link
@@ -377,7 +381,7 @@ export default function Dashboard() {
                         </span>
                         <span>
                           <span style={{ color: "#8b949e" }}>Resolves: </span>
-                          <span>{fmtDate(eventDates[m.eventSlug])}</span>
+                          <span>{fmtDate(eventDates[m.marketSlug])}</span>
                         </span>
                         <span>
                           <span style={{ color: "#8b949e" }}>Last buy: </span>
