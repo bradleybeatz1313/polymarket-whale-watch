@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
-import { fmtUsd, fmtPct, parseTrade, timeAgo, outcomeColor } from "@/lib/utils";
+import { fmtUsd, fmtPct, fmtDate, fmtDateTime, parseTrade, timeAgo, outcomeColor } from "@/lib/utils";
 import { Trade, RawTrade } from "@/lib/types";
 
 interface Pos {
@@ -16,6 +16,7 @@ interface Pos {
   percentPnl: number;
   slug: string;
   conditionId: string;
+  endDate: string;
 }
 
 export default function TraderPage() {
@@ -50,6 +51,7 @@ export default function TraderPage() {
               percentPnl: parseFloat(String(p.percentPnl || 0)),
               slug: (p.slug as string) || "",
               conditionId: (p.conditionId as string) || (p.market as string) || "",
+              endDate: (p.endDate as string) || "",
             }))
           );
         }
@@ -139,6 +141,7 @@ export default function TraderPage() {
                 <th className="px-4 py-3 text-right font-medium" style={{ color: "#8b949e" }}>Size</th>
                 <th className="px-4 py-3 text-right font-medium" style={{ color: "#8b949e" }}>Avg Price</th>
                 <th className="px-4 py-3 text-right font-medium" style={{ color: "#8b949e" }}>Cur Price</th>
+                <th className="px-4 py-3 text-left font-medium" style={{ color: "#8b949e" }}>Resolves</th>
                 <th className="px-4 py-3 text-right font-medium" style={{ color: "#8b949e" }}>Value</th>
                 <th className="px-4 py-3 text-right font-medium" style={{ color: "#8b949e" }}>PnL</th>
               </tr>
@@ -158,6 +161,7 @@ export default function TraderPage() {
                   <td className="px-4 py-3 text-right font-mono">{p.size.toFixed(0)}</td>
                   <td className="px-4 py-3 text-right font-mono">{(p.avgPrice * 100).toFixed(0)}¢</td>
                   <td className="px-4 py-3 text-right font-mono">{(p.curPrice * 100).toFixed(0)}¢</td>
+                  <td className="px-4 py-3 whitespace-nowrap text-xs" style={{ color: "#8b949e" }}>{fmtDate(p.endDate)}</td>
                   <td className="px-4 py-3 text-right font-mono font-bold">{fmtUsd(p.currentValue)}</td>
                   <td className="px-4 py-3 text-right font-mono font-bold" style={{ color: p.cashPnl >= 0 ? "#3fb950" : "#f85149" }}>
                     {p.cashPnl >= 0 ? "+" : ""}{fmtUsd(Math.abs(p.cashPnl))}
@@ -167,7 +171,7 @@ export default function TraderPage() {
               ))}
               {positions.length === 0 && (
                 <tr>
-                  <td colSpan={7} className="px-4 py-12 text-center" style={{ color: "#8b949e" }}>No positions found</td>
+                  <td colSpan={8} className="px-4 py-12 text-center" style={{ color: "#8b949e" }}>No positions found</td>
                 </tr>
               )}
             </tbody>
@@ -188,7 +192,7 @@ export default function TraderPage() {
             <tbody>
               {trades.slice(0, 30).map((t) => (
                 <tr key={t.id} className="border-t" style={{ borderColor: "#30363d" }}>
-                  <td className="px-4 py-3" style={{ color: "#8b949e" }}>{timeAgo(t.matchTime)}</td>
+                  <td className="px-4 py-3" style={{ color: "#8b949e" }} title={fmtDateTime(t.matchTime)}>{timeAgo(t.matchTime)}</td>
                   <td className="px-4 py-3">
                     <span
                       className="px-2 py-0.5 rounded text-xs font-bold"

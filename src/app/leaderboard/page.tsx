@@ -5,14 +5,11 @@ import { fmtUsd } from "@/lib/utils";
 
 interface LBEntry {
   rank: number;
-  name: string;
-  pseudonym: string;
+  userName: string;
   proxyWallet: string;
   profileImage?: string;
   pnl: number;
   volume: number;
-  numTrades: number;
-  markets: number;
 }
 
 const WINDOWS = ["day", "week", "month", "all"] as const;
@@ -30,19 +27,16 @@ export default function LeaderboardPage() {
       const res = await fetch(`/api/leaderboard?window=${window}&rankType=${rankType}&limit=25`);
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
-      // API may return { leaderboard: [...] } or just [...]
+      // API returns a bare array of { rank, proxyWallet, userName, vol, pnl, ... }
       const list = Array.isArray(data) ? data : data.leaderboard || data.leaders || [];
       setEntries(
         list.map((e: Record<string, unknown>, i: number) => ({
-          rank: (e.rank as number) || i + 1,
-          name: (e.name as string) || "",
-          pseudonym: (e.pseudonym as string) || "",
-          proxyWallet: (e.proxyWallet as string) || (e.userAddress as string) || "",
+          rank: parseInt(String(e.rank)) || i + 1,
+          userName: (e.userName as string) || "",
+          proxyWallet: (e.proxyWallet as string) || "",
           profileImage: e.profileImage as string | undefined,
-          pnl: parseFloat(String(e.pnl || 0)),
-          volume: parseFloat(String(e.volume || 0)),
-          numTrades: parseInt(String(e.numTrades || e.numberOfTrades || 0)),
-          markets: parseInt(String(e.markets || e.numberOfMarkets || 0)),
+          pnl: Number(e.pnl) || 0,
+          volume: Number(e.vol) || 0,
         }))
       );
     } catch {
@@ -57,7 +51,7 @@ export default function LeaderboardPage() {
   }, [fetchLB]);
 
   const displayName = (e: LBEntry) =>
-    e.name && !e.name.startsWith("0x") ? e.name : e.pseudonym || e.proxyWallet?.slice(0, 10) || "Anon";
+    e.userName && !e.userName.startsWith("0x") ? e.userName : e.proxyWallet?.slice(0, 10) || "Anon";
 
   return (
     <div className="space-y-6">
@@ -108,8 +102,6 @@ export default function LeaderboardPage() {
                 <th className="px-4 py-3 text-left font-medium" style={{ color: "#8b949e" }}>Trader</th>
                 <th className="px-4 py-3 text-right font-medium" style={{ color: "#8b949e" }}>PnL</th>
                 <th className="px-4 py-3 text-right font-medium" style={{ color: "#8b949e" }}>Volume</th>
-                <th className="px-4 py-3 text-right font-medium" style={{ color: "#8b949e" }}>Trades</th>
-                <th className="px-4 py-3 text-right font-medium" style={{ color: "#8b949e" }}>Markets</th>
               </tr>
             </thead>
             <tbody>
@@ -131,13 +123,11 @@ export default function LeaderboardPage() {
                     {e.pnl >= 0 ? "+" : ""}{fmtUsd(Math.abs(e.pnl))}
                   </td>
                   <td className="px-4 py-3 text-right font-mono">{fmtUsd(e.volume)}</td>
-                  <td className="px-4 py-3 text-right" style={{ color: "#8b949e" }}>{e.numTrades.toLocaleString()}</td>
-                  <td className="px-4 py-3 text-right" style={{ color: "#8b949e" }}>{e.markets}</td>
                 </tr>
               ))}
               {entries.length === 0 && (
                 <tr>
-                  <td colSpan={6} className="px-4 py-12 text-center" style={{ color: "#8b949e" }}>
+                  <td colSpan={4} className="px-4 py-12 text-center" style={{ color: "#8b949e" }}>
                     No leaderboard data
                   </td>
                 </tr>

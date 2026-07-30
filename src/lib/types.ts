@@ -1,27 +1,27 @@
-// ── Polymarket API types ──
+// ── Polymarket API types (data-api.polymarket.com) ──
 
+// Actual shape of /trades — note: NOT snake_case, size/price are numbers,
+// timestamp is unix seconds, wallet field is proxyWallet (no "owner"/"trader").
 export interface RawTrade {
-  id: string;
-  taker_order_id: string;
-  market: string;
-  asset_id: string;
+  proxyWallet: string;
   side: "BUY" | "SELL";
-  size: string;
-  price: string;
-  status: string;
-  match_time: string;
-  outcome: string;
-  bucket_index: string;
+  asset: string;
+  conditionId: string;
+  size: number;
+  price: number;
+  timestamp: number; // unix seconds
   title: string;
   slug: string;
-  icon: string;
-  owner: string;
-  transaction_hash: string;
-  maker_address: string;
-  trader: string;
+  icon?: string;
+  eventSlug?: string;
+  outcome: string;
+  outcomeIndex: number;
   name?: string;
   pseudonym?: string;
-  proxyWallet?: string;
+  bio?: string;
+  profileImage?: string;
+  profileImageOptimized?: string;
+  transactionHash: string;
 }
 
 export interface Trade {
@@ -30,26 +30,37 @@ export interface Trade {
   size: number;
   price: number;
   usd: number;
-  matchTime: string;
+  matchTime: string; // ISO string
   outcome: string;
+  outcomeIndex: number;
   marketTitle: string;
   marketSlug: string;
+  eventSlug: string;
   traderName: string;
   traderWallet: string;
   proxyWallet: string;
   conditionId: string;
 }
 
+// Actual shape of /v1/leaderboard
+export interface RawLeaderboardEntry {
+  rank: string;
+  proxyWallet: string;
+  userName?: string;
+  xUsername?: string;
+  verifiedBadge?: boolean;
+  vol: number;
+  pnl: number;
+  profileImage?: string;
+}
+
 export interface LeaderboardEntry {
   rank: number;
   name: string;
-  pseudonym: string;
   proxyWallet: string;
   profileImage?: string;
   pnl: number;
   volume: number;
-  numTrades: number;
-  markets: number;
 }
 
 export interface Position {
@@ -64,29 +75,42 @@ export interface Position {
   cashPnl: number;
   percentPnl: number;
   slug: string;
+  endDate?: string;
 }
 
 export interface Holder {
-  address: string;
+  proxyWallet: string;
   name?: string;
   pseudonym?: string;
-  proxyWallet?: string;
   amount: number;
-  value: number;
 }
 
+// One market+outcome accumulation cluster — the copy-trading signal unit.
+// Distinct from the old "whole market net flow" model: this tracks whether
+// MANY DIFFERENT WHALES are independently buying the SAME side of the SAME
+// outcome, which is the actual copy-trading tell.
 export interface HotMarket {
   marketTitle: string;
   marketSlug: string;
+  eventSlug: string;
   conditionId: string;
-  totalVolume: number;
+  outcome: string;
   buyVolume: number;
   sellVolume: number;
-  netFlow: number;
-  whaleCount: number;
+  totalVolume: number;
+  buyerCount: number; // distinct wallets that BOUGHT this outcome
+  sellerCount: number;
   tradeCount: number;
-  pctOneSided: number;
-  isHerdSignal: boolean;
-  direction: "BUY" | "SELL";
+  avgBuyPrice: number; // size-weighted average entry price of buyers
+  latestBuyPrice: number;
+  pctBuyPressure: number; // buyVolume / totalVolume * 100
+  isCopySignal: boolean; // buyerCount >= 3 AND pctBuyPressure >= 70
   latestTime: string;
+  endDate?: string;
+}
+
+export interface EventInfo {
+  slug: string;
+  endDate?: string;
+  startDate?: string;
 }

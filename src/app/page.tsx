@@ -1,8 +1,9 @@
 "use client";
 import { useEffect, useState, useCallback, useMemo } from "react";
 import Link from "next/link";
-import { Trade, HotMarket, RawTrade } from "@/lib/types";
-import { parseTrade, buildHotMarkets, timeAgo, fmtUsd, outcomeColor } from "@/lib/utils";
+import { Trade, RawTrade } from "@/lib/types";
+import { parseTrade, buildHotMarkets, timeAgo, fmtDateTime, fmtDate, fmtUsd, outcomeColor } from "@/lib/utils";
+import { useEventDates } from "@/lib/useEventDates";
 import Charts from "@/components/Charts";
 
 const THRESHOLDS = [10000, 25000, 50000, 100000];
@@ -82,10 +83,16 @@ export default function Dashboard() {
 
   const hotMarkets = useMemo(() => buildHotMarkets(trades), [trades]);
 
-  const herdMarkets = useMemo(
-    () => new Set(hotMarkets.filter((m) => m.isHerdSignal).map((m) => m.marketTitle)),
+  // key on market+outcome, since that's the actual signal unit now
+  const copySignalKeys = useMemo(
+    () => new Set(hotMarkets.filter((m) => m.isCopySignal).map((m) => `${m.marketTitle}|||${m.outcome}`)),
     [hotMarkets]
   );
+
+  // Event end dates — fetch for whatever's visible on the current tab
+  const feedSlugs = useMemo(() => filtered.slice(0, 50).map(t => t.eventSlug), [filtered]);
+  const hotSlugs = useMemo(() => hotMarkets.slice(0, 20).map(m => m.eventSlug), [hotMarkets]);
+  const eventDates = useEventDates(tab === "hot" ? hotSlugs : feedSlugs);
 
   if (loading) {
     return (
@@ -203,6 +210,7 @@ export default function Dashboard() {
                   >
                     Market{sortArrow("market")}
                   </th>
+                  <th className="px-4 py-3 text-left font-medium" style={{ color: "#8b949e" }}>Resolves</th>
                   <th
                     className="px-4 py-3 text-left font-medium cursor-pointer select-none hover:opacity-80"
                     style={{ color: sortKey === "trader" ? "#58a6ff" : "#8b949e" }}
@@ -214,18 +222,18 @@ export default function Dashboard() {
               </thead>
               <tbody>
                 {filtered.slice(0, 50).map((t) => {
-                  const isHerd = herdMarkets.has(t.marketTitle);
+                  const isSignal = t.side === "BUY" && copySignalKeys.has(`${t.marketTitle}|||${t.outcome}`);
                   return (
                     <tr
                       key={t.id}
                       className="border-t transition-colors hover:opacity-90"
                       style={{
-                        borderColor: isHerd ? "#d2992244" : "#30363d",
-                        background: isHerd ? "#d2992208" : undefined,
-                        boxShadow: isHerd ? "inset 3px 0 0 #d29922" : undefined,
+                        borderColor: isSignal ? "#d2992244" : "#30363d",
+                        background: isSignal ? "#d2992208" : undefined,
+                        boxShadow: isSignal ? "inset 3px 0 0 #d29922" : undefined,
                       }}
                     >
-                      <td className="px-4 py-3 whitespace-nowrap" style={{ color: "#8b949e" }}>
+                      <td className="px-4 py-3 whitespace-nowrap" style={{ color: "#8b949e" }} title={fmtDateTime(t.matchTime)}>
                         {timeAgo(t.matchTime)}
                       </td>
                       <td className="px-4 py-3">
@@ -257,15 +265,18 @@ export default function Dashboard() {
                         </span>
                       </td>
                       <td className="px-4 py-3 max-w-[300px] truncate">
-                        {isHerd && (
+                        {isSignal && (
                           <span
                             className="text-xs font-bold mr-2 px-1.5 py-0.5 rounded"
                             style={{ background: "#d2992230", color: "#d29922" }}
                           >
-                            HERD
+                            SIGNAL
                           </span>
                         )}
                         {t.marketTitle}
+                      </td>
+                      <td className="px-4 py-3 whitespace-nowrap text-xs" style={{ color: "#8b949e" }}>
+                        {fmtDate(eventDates[t.eventSlug])}
                       </td>
                       <td className="px-4 py-3">
                         <Link
@@ -281,7 +292,7 @@ export default function Dashboard() {
                 })}
                 {filtered.length === 0 && (
                   <tr>
-                    <td colSpan={6} className="px-4 py-12 text-center" style={{ color: "#8b949e" }}>
+                    <td colSpan={7} className="px-4 py-12 text-center" style={{ color: "#8b949e" }}>
                       No trades above {fmtUsd(threshold)} threshold
                     </td>
                   </tr>
@@ -292,93 +303,96 @@ export default function Dashboard() {
         </div>
       )}
 
-      {/* Hot Markets Tab */}
+      {/* Hot Markets Tab — copy-trading signal: many distinct whales buying
+          the SAME outcome of the SAME market */}
       {tab === "hot" && (
-        <div className="grid gap-3">
-          {hotMarkets.slice(0, 15).map((m) => (
-            <div
-              key={m.marketTitle}
-              className="rounded-lg border p-4 transition-all"
-              style={{
-                background: "#161b22",
-                borderColor: m.isHerdSignal ? "#d29922" : "#30363d",
-                boxShadow: m.isHerdSignal ? "0 0 12px rgba(210,153,34,0.2)" : undefined,
-              }}
-            >
-              <div className="flex items-start justify-between gap-4">
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2 mb-1">
-                    {m.isHerdSignal && (
-                      <span
-                        className="text-xs font-bold px-2 py-0.5 rounded"
-                        style={{ background: "#d2992230", color: "#d29922" }}
-                      >
-                        🔥 HERD SIGNAL
-                      </span>
-                    )}
-                    <h3 className="font-medium truncate">{m.marketTitle}</h3>
-                  </div>
-                  <div className="flex flex-wrap gap-4 mt-2 text-sm">
-                    <span>
-                      <span style={{ color: "#8b949e" }}>Volume: </span>
-                      <span className="font-mono font-bold">{fmtUsd(m.totalVolume)}</span>
-                    </span>
-                    <span>
-                      <span style={{ color: "#8b949e" }}>Net Flow: </span>
-                      <span
-                        className="font-mono font-bold"
-                        style={{ color: m.netFlow >= 0 ? "#3fb950" : "#f85149" }}
-                      >
-                        {m.netFlow >= 0 ? "+" : ""}{fmtUsd(Math.abs(m.netFlow))}
-                      </span>
-                    </span>
-                    <span>
-                      <span style={{ color: "#8b949e" }}>Whales: </span>
-                      <span className="font-bold">{m.whaleCount}</span>
-                    </span>
-                    <span>
-                      <span style={{ color: "#8b949e" }}>Trades: </span>
-                      <span>{m.tradeCount}</span>
-                    </span>
-                    <span>
-                      <span style={{ color: "#8b949e" }}>Direction: </span>
-                      <span
-                        className="font-bold"
-                        style={{ color: m.direction === "BUY" ? "#3fb950" : "#f85149" }}
-                      >
-                        {m.pctOneSided.toFixed(0)}% {m.direction}
-                      </span>
-                    </span>
+        <div className="space-y-3">
+          <p className="text-sm" style={{ color: "#8b949e" }}>
+            Grouped by market <span style={{ color: "#e6edf3" }}>and outcome</span> — a{" "}
+            <span style={{ color: "#d29922", fontWeight: 600 }}>COPY SIGNAL</span> means 3+ distinct
+            whales are independently buying the same side.
+          </p>
+          <div className="grid gap-3">
+            {hotMarkets.slice(0, 20).map((m) => {
+              const oc = outcomeColor(m.outcome);
+              return (
+                <div
+                  key={`${m.marketTitle}|||${m.outcome}`}
+                  className="rounded-lg border p-4 transition-all"
+                  style={{
+                    background: "#161b22",
+                    borderColor: m.isCopySignal ? "#d29922" : "#30363d",
+                    boxShadow: m.isCopySignal ? "0 0 12px rgba(210,153,34,0.2)" : undefined,
+                  }}
+                >
+                  <div className="flex items-start justify-between gap-4">
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-2 mb-1 flex-wrap">
+                        {m.isCopySignal && (
+                          <span
+                            className="text-xs font-bold px-2 py-0.5 rounded"
+                            style={{ background: "#d2992230", color: "#d29922" }}
+                          >
+                            🔥 COPY SIGNAL
+                          </span>
+                        )}
+                        <span
+                          className="text-xs font-bold px-2 py-0.5 rounded uppercase"
+                          style={{ background: oc.bg, color: oc.fg }}
+                        >
+                          {m.outcome}
+                        </span>
+                        <h3 className="font-medium truncate">{m.marketTitle}</h3>
+                      </div>
+                      <div className="flex flex-wrap gap-4 mt-2 text-sm">
+                        <span>
+                          <span style={{ color: "#8b949e" }}>Whale buyers: </span>
+                          <span className="font-bold" style={{ color: m.buyerCount >= 3 ? "#3fb950" : "#e6edf3" }}>
+                            {m.buyerCount}
+                          </span>
+                        </span>
+                        <span>
+                          <span style={{ color: "#8b949e" }}>Bought: </span>
+                          <span className="font-mono font-bold" style={{ color: "#3fb950" }}>{fmtUsd(m.buyVolume)}</span>
+                        </span>
+                        {m.sellVolume > 0 && (
+                          <span>
+                            <span style={{ color: "#8b949e" }}>Sold: </span>
+                            <span className="font-mono font-bold" style={{ color: "#f85149" }}>{fmtUsd(m.sellVolume)}</span>
+                          </span>
+                        )}
+                        <span>
+                          <span style={{ color: "#8b949e" }}>Avg entry: </span>
+                          <span className="font-mono">{(m.avgBuyPrice * 100).toFixed(0)}¢</span>
+                        </span>
+                        <span>
+                          <span style={{ color: "#8b949e" }}>Latest: </span>
+                          <span className="font-mono">{(m.latestBuyPrice * 100).toFixed(0)}¢</span>
+                        </span>
+                        <span>
+                          <span style={{ color: "#8b949e" }}>Buy pressure: </span>
+                          <span className="font-bold" style={{ color: m.pctBuyPressure >= 70 ? "#3fb950" : "#e6edf3" }}>
+                            {m.pctBuyPressure.toFixed(0)}%
+                          </span>
+                        </span>
+                        <span>
+                          <span style={{ color: "#8b949e" }}>Resolves: </span>
+                          <span>{fmtDate(eventDates[m.eventSlug])}</span>
+                        </span>
+                        <span>
+                          <span style={{ color: "#8b949e" }}>Last buy: </span>
+                          <span title={fmtDateTime(m.latestTime)}>{timeAgo(m.latestTime)}</span>
+                        </span>
+                      </div>
+                    </div>
                   </div>
                 </div>
-                <div className="w-32 flex-shrink-0">
-                  <div className="flex justify-between text-xs mb-1">
-                    <span style={{ color: "#3fb950" }}>{fmtUsd(m.buyVolume)}</span>
-                    <span style={{ color: "#f85149" }}>{fmtUsd(m.sellVolume)}</span>
-                  </div>
-                  <div className="h-2 rounded-full overflow-hidden flex" style={{ background: "#21262d" }}>
-                    <div
-                      className="h-full rounded-l-full"
-                      style={{
-                        width: `${m.totalVolume > 0 ? (m.buyVolume / m.totalVolume) * 100 : 50}%`,
-                        background: "#3fb950",
-                      }}
-                    />
-                    <div
-                      className="h-full rounded-r-full"
-                      style={{
-                        width: `${m.totalVolume > 0 ? (m.sellVolume / m.totalVolume) * 100 : 50}%`,
-                        background: "#f85149",
-                      }}
-                    />
-                  </div>
-                </div>
-              </div>
-            </div>
-          ))}
-          {hotMarkets.length === 0 && (
-            <div className="text-center py-12" style={{ color: "#8b949e" }}>No market data</div>
-          )}
+              );
+            })}
+            {hotMarkets.length === 0 && (
+              <div className="text-center py-12" style={{ color: "#8b949e" }}>No market data</div>
+            )}
+          </div>
         </div>
       )}
 
